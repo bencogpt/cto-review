@@ -213,10 +213,16 @@ if(location.hash.indexOf('#q=')===0)q.value=decodeURIComponent(location.hash.sli
     }
     var ta=dlg.querySelector("textarea");ta.value=text;dlg.showModal();ta.focus();ta.select();
   }
+  // data-share-url is relative to the SITE ROOT ("/2026-11-29/#item-…"), not to the host. The site root is the folder
+  // that serves assets/app.js, so the link is right both at https://cto-review.pages.dev/ and under a sub-path such as
+  // http://menlo/products/cto-review/ (IIS replica). Fix 2026-11-29: was new URL(url, location.origin) = host root.
+  var SITE=(function(){var s=document.querySelector('script[src*="assets/app.js"]');
+    try{return new URL("../",s&&s.src?s.src:new URL(".",location.href).href).href}catch(e){return location.origin+"/"}})();
   var touch=window.matchMedia("(pointer: coarse)").matches;
   btns.forEach(function(b){b.addEventListener("click",function(){
     var title=b.getAttribute("data-share-title")||"",sum=b.getAttribute("data-share-text")||"";
-    var url=new URL(b.getAttribute("data-share-url")||location.pathname,location.origin).href;
+    var raw=b.getAttribute("data-share-url")||"";
+    var url=raw?new URL(raw.replace(/^\/+/,""),SITE).href:location.href;
     var text=title+"\n"+sum+"\n"+url;
     var data={title:title,text:title+"\n"+sum,url:url};
     if(touch&&navigator.share&&(!navigator.canShare||navigator.canShare(data))){

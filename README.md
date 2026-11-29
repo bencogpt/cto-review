@@ -143,6 +143,10 @@ replica (e.g. Windows IIS), put the file in the site's `data/updates/` folder wi
 - Tests: `node replica/tests/server.test.js` (manifest, validation, cache, pruning, silent failures; env `CTO_DIST` = a live dist);
   browser QA `/workspace/cto-review-qa/tools/replica_shared_qa.js` (fresh profiles, cache, change, precedence, removal, 404, file://).
 
+- 2026-11-29: the replica has no «טעינת עדכון» page or link anymore (`/admin/import/` is not built). Updates are published only on the
+  server with `tools/add-update.ps1` / `tools/add_update.py` into `data/updates/`. When copying a new build over an old site, delete the old
+  `admin\import` folder.
+
 #### IIS hosting
 1. Build: `python build.py --replica`, copy the contents of `dist\` to the site folder, e.g. `C:\inetpub\wwwroot\cto-review`
    (keep the existing `data\updates` folder when you copy a newer build).
@@ -161,6 +165,9 @@ replica (e.g. Windows IIS), put the file in the site's `data/updates/` folder wi
   Sections: `#mgmt`, `#sec-<i>` (order of first appearance), `#watchlist`. Same anchors on `/` and `/YYYY-MM-DD/`;
   used by `/actions/` and `search.json` (`a` field). `--add` produces them automatically – no routine change needed.
 - «שיתוף» button per item / watchlist row (`.share-btn`, data-share-url `/{date}/#{anchor}`, title, plain summary ≤280 chars).
+  `data-share-url` is relative to the SITE ROOT, not the host: app.js resolves it against the folder that serves `assets/app.js`
+  (2026-11-29 fix, so the replica under `http://menlo/products/cto-review/` shares `…/products/cto-review/…`). In the replica a day that
+  is not built in (published via `data/updates`) is shared as `/day/?d=YYYY-MM-DD#anchor`.
   Text = title \n summary \n absolute URL. Touch devices with `navigator.share` -> Web Share; else clipboard -> toast
   «הועתק – כותרת, תקציר וקישור» (`#toast`, aria-live polite) -> execCommand fallback -> manual-copy `<dialog>`.
 - `:target` highlight + `scroll-margin-top`. Back-to-top `.to-top` (all pages) and «פרקים» `.jump-btn` + `#jump-menu`

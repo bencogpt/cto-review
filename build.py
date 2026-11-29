@@ -5,7 +5,7 @@ Usage:
   python3 build.py                       # rebuild dist/ from content/*.json
   python3 build.py --add BRIEF.json      # import a layered brief (sanitized) into content/, then rebuild
   python3 build.py --add BRIEF.json --title "..."   # optional title override for the imported day
-  python3 build.py --replica             # offline replica build: no login, «טעינת עדכון» page, client-side merge
+  python3 build.py --replica             # offline replica build: no login, no update page (server data/updates only), client-side merge
                                          # of imported JSON files (IndexedDB). Serve dist/ with python -m http.server.
   Options: --out DIR (output folder, default dist/), --content DIR (brief folder, default content/).
 
@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent
 CONTENT = ROOT / "content"
 DIST = ROOT / "dist"
 # Offline replica mode (python3 build.py --replica): no login worker, no stats, no logout; adds the
-# «טעינת עדכון» admin page (/admin/import/), the client day view (/day/?d=YYYY-MM-DD) and the client runtime
+# client day view (/day/?d=YYYY-MM-DD) and the client runtime
 # (assets/replica.js + assets/import.js) that merges imported JSON files from IndexedDB. Relative links get an
 # explicit index.html so the folder also works from file://. The live build is unchanged when this is False.
 REPLICA = False
@@ -388,7 +388,7 @@ def live_scripts(rel, cur, scripts):
 
 def replica_scripts(rel, cur, scripts, attrs):
     """Replica: data + import + runtime; replica.js renders merged data, then loads app.js / admin.js itself."""
-    data = [f"{rel}assets/replica-data.js"] + ([f"{rel}assets/replica-sources.js"] if cur in ("admin", "import") else [])
+    data = [f"{rel}assets/replica-data.js"] + ([f"{rel}assets/replica-sources.js"] if cur == "admin" else [])
     a = "".join(f' data-{k}="{esc(v)}"' for k, v in (attrs or {}).items())
     return ("".join(f'<script src="{x}" defer></script>' for x in data)
             + f'<script src="{rel}assets/import.js" defer></script>'
@@ -437,7 +437,8 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'
        "connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'")
 
 
-REPLICA_NAV = NAV[:5] + [("admin/import/", "import", "טעינת עדכון")]
+# 2026-11-29: no «טעינת עדכון» link or page in the replica (updates are published server-side with tools/add-update.ps1).
+REPLICA_NAV = NAV[:5]
 
 
 def nav(rel, cur):
@@ -807,7 +808,7 @@ def admin_head(reg, latest_date):
     dl_export = (f'<a class="dl" href="export.json" download="cto-review-export-{latest_date}.json" '
                  'title="כל הסקירות, מילון המושגים ומאגר המקורות בקובץ אחד, לטעינה באתר הרפליקה">ייצוא מלא (JSON)</a> · '
                  if latest_date else "")
-    tail = ('<a class="dl" href="#log">יומן שינויים</a> · <a class="dl" href="import/">טעינת עדכון</a>' if REPLICA else
+    tail = ('<a class="dl" href="#log">יומן שינויים</a>' if REPLICA else
             '<a class="dl" href="#log">יומן שינויים</a> · <a class="dl" href="stats/">סטטיסטיקות כניסה</a>')
     return ('<header class="brief-head"><p class="kicker">' + ("אזור ניהול · רפליקה" if REPLICA else "אזור ניהול · פנימי") + '</p>'
             '<h1>אזור ניהול · מאגר המקורות</h1>'
@@ -969,27 +970,6 @@ def replica_labels():
             "rel": {str(k): v for k, v in REL_HE.items()}, "via": VIA_HE, "freq": FREQ_HE, "prio": PRIO_HE}
 
 
-IMPORT_PANEL = (
-    '<section class="import-panel" data-import-root data-import-manual aria-labelledby="ip-h">'
-    '<h2 id="ip-h">טעינת קובץ JSON</h2>'
-    '<p class="ip-help">אפשר לבחור או לגרור כמה קבצים יחד: סקירה יומית (<span dir="ltr">tech-brief-YYYY-MM-DD.json</span>), '
-    'עדכון יומי מלא (<span dir="ltr">cto-review-update-YYYY-MM-DD.json</span>), ייצוא מלא '
-    '(<span dir="ltr">cto-review-export-YYYY-MM-DD.json</span>), מילון מושגים או מאגר מקורות. סוג הקובץ מזוהה לבד.</p>'
-    '<div class="ip-row"><input type="file" id="ip-file" accept=".json,application/json" multiple data-import-input>'
-    '<label for="ip-file" class="print-btn">בחירת קבצים</label>'
-    '<button type="button" class="print-btn" data-import-export>ייצוא הארכיון המקומי</button>'
-    '<button type="button" class="print-btn" data-import-reset>איפוס הנתונים המקומיים</button></div>'
-    '<div class="dropzone" data-import-drop>גררו לכאן קובץ JSON, או בחרו קובץ</div>'
-    '<div class="import-summary" data-import-summary role="status" aria-live="polite"></div>'
-    '<dialog data-import-confirm><p data-msg></p><form method="dialog">'
-    '<button class="print-btn" value="yes">החלפה</button><button class="print-btn" value="no">ביטול</button></form></dialog>'
-    '<dialog data-import-glossary><p data-msg></p><form method="dialog"><button class="print-btn" value="merge">מיזוג</button>'
-    '<button class="print-btn" value="replace">החלפת המילון</button><button class="print-btn" value="">ביטול</button></form></dialog>'
-    '<dialog data-import-reset-dlg><p data-msg>למחוק את כל הנתונים שנטענו לדפדפן הזה (סקירות, מילון ומאגר מקורות)? '
-    'הסקירות שנבנו עם האתר יישארו.</p><form method="dialog"><button class="print-btn" value="yes">מחיקה</button>'
-    '<button class="print-btn" value="no">ביטול</button></form></dialog>'
-    '</section>')
-
 
 # IIS (Windows) hosting of the replica: replica build only. .json gets a MIME type (older IIS versions have none; the
 # <remove> first keeps IIS 10, which has one, from failing on a duplicate), index.html is the default document, and the
@@ -1039,16 +1019,6 @@ A new build does not ship a manifest.json, so copying a fresh build over the sit
 """
 
 
-SERVER_PANEL = (
-    '<section class="server-help" aria-labelledby="sh-h"><h2 id="sh-h">פרסום לכל המשתמשים</h2>'
-    '<p>קובץ שנטען בעמוד הזה משפיע רק על הדפדפן הזה. משתמשים אחרים לא יראו אותו.</p>'
-    '<p>כדי שכל המשתמשים יראו את העדכון, מעתיקים את הקובץ לתיקייה <span dir="ltr">data\\updates</span> שבשרת בעזרת הסקריפט '
-    '(הוא בודק את הקובץ ומעדכן את <span dir="ltr">manifest.json</span>). בשרת IIS, ב-PowerShell:</p>'
-    '<pre class="cmd" dir="ltr"><code>.\\tools\\add-update.ps1 -File C:\\Downloads\\cto-review-update-YYYY-MM-DD.json '
-    '-SiteRoot C:\\inetpub\\wwwroot\\cto-review</code></pre>'
-    '<p>כל דפדפן שנכנס לאתר קורא את התיקייה בכל טעינת עמוד, בלי בנייה מחדש. אם אותו יום קיים גם בשרת וגם בדפדפן, '
-    'מוצגת הגרסה שנוצרה מאוחר יותר. אם נוצרו באותו זמן, גרסת השרת קודמת.</p></section>')
-
 
 def build_replica(briefs):
     built_at = dt.datetime.now().astimezone().isoformat(timespec="seconds")
@@ -1074,14 +1044,9 @@ def build_replica(briefs):
            '<noscript><p class="empty">כדי להציג סקירות שנטענו מקובץ צריך JavaScript.</p></noscript></div>')
     write(DIST / "day" / "index.html", page(f"סקירה | {SITE_NAME}", day, "../", aside, cur="~archive",
                                             page_attrs={"page": "dayview"}))
-    body = ('<header class="brief-head"><p class="kicker">אזור ניהול · רפליקה</p><h1>טעינת עדכון</h1>'
-            '<p class="stats">טוענים כאן את הקובץ שהורד מהאתר החי. הנתונים נשמרים רק בדפדפן הזה (IndexedDB), '
-            'והאתר מתעדכן מיד: הסקירה החדשה מופיעה בעמוד הבית, בארכיון, בחיפוש, בלוח «דורש פעולה» ובמילון.</p></header>'
-            + SERVER_PANEL + IMPORT_PANEL +
-            '<section class="replica-status" aria-labelledby="rs-h"><h2 id="rs-h">מצב הנתונים המקומיים</h2>'
-            '<div id="replica-status"><p class="empty">טוען…</p></div></section>')
-    write(DIST / "admin" / "import" / "index.html", page(f"טעינת עדכון | {SITE_NAME}", body, "../../", cur="import", wide=True,
-                                                         page_attrs={"page": "import"}))
+    # 2026-11-29 (Ben): no «טעינת עדכון» page in the replica. Updates are published only on the server with
+    # tools/add-update.ps1 / add_update.py into data/updates/ (read by every visitor). Remove a stale copy if --out reuses a folder.
+    shutil.rmtree(DIST / "admin" / "import", ignore_errors=True)
     tmpl = ROOT / "replica" / "iis" / "web.config"
     if not tmpl.exists() or tmpl.read_text(encoding="utf-8") != WEB_CONFIG:
         sys.exit(f"refusing: {tmpl} is missing or differs from build.py WEB_CONFIG (keep the template in sync)")
@@ -1095,7 +1060,7 @@ def build_replica(briefs):
         if not src.exists():
             sys.exit(f"refusing: replica build needs {src}")
         shutil.copy(src, tools / f)
-    print(f"built replica runtime: {len(briefs)} built-in briefs, day view, import page, web.config, data/updates/ -> {DIST}")
+    print(f"built replica runtime: {len(briefs)} built-in briefs, day view, web.config, data/updates/ -> {DIST}")
 
 
 def build_stats():

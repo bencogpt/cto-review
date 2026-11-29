@@ -1,7 +1,7 @@
 /* CTO Review – offline replica runtime (python3 build.py --replica). See README «Replica build» and SPEC section 9.
  *
  * Merges the data built into the site (assets/replica-data.js, assets/replica-sources.js) with the files the admin
- * loaded on «טעינת עדכון» (IndexedDB, via assets/import.js), and re-renders the page from the merged data:
+ * previously loaded into this browser (IndexedDB, via assets/import.js; the «טעינת עדכון» page was removed 2026-11-29), and re-renders the page from the merged data:
  * home (newest brief), day pages and the client day view (day/index.html?d=YYYY-MM-DD), archive + search index,
  * «דורש פעולה», «מילון מושגים» and the sources mirror. Then it loads assets/app.js (and admin.js), so every behaviour
  * (filters, share, flames, glossary notes, search) binds to the rendered DOM.
@@ -44,6 +44,10 @@
   function has(o, k) { return o !== null && o !== undefined && Object.prototype.hasOwnProperty.call(o, k); }
   function get(o, k, dflt) { return has(o, k) ? o[k] : dflt; }
   function dayHref(date) { return BUILTIN[date] ? REL + date + "/index.html" : REL + "day/index.html?d=" + date; }
+  // Share links are site-root-relative ("/" = the site folder, not the host root; app.js resolves them against the
+  // folder that serves assets/app.js, e.g. http://menlo/products/cto-review/). A day that is not built into this
+  // replica (loaded from data/updates or IndexedDB) has no /YYYY-MM-DD/ folder, so it is shared via the day view.
+  function shareHref(date, anchor) { return (BUILTIN[date] ? "/" + date + "/" : "/day/?d=" + date) + "#" + anchor; }
 
   function counts(b) {
     var c = { action: 0, watch: 0, background: 0 };
@@ -175,7 +179,7 @@
       return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.label || s.url) + "</a>";
     }).join(" · ");
     var hid = "h-" + anchor;
-    var share = date ? shareBtn("/" + date + "/#" + anchor, it.headline || "", shortText(it.summary), hid) : "";
+    var share = date ? shareBtn(shareHref(date, anchor), it.headline || "", shortText(it.summary), hid) : "";
     var g = { anchor: anchor, used: [], n: 0 };
     var parts = ['<article class="item" data-tag="' + esc(get(it, "tag", "background")) + '" id="' + esc(anchor) + '">',
       '<div class="item-head"><h3>' + pill(it.tag) + " " + heatBadge(it) + '<span class="headline" id="' + esc(hid) + '">' + glHtml(it.headline, g) + "</span></h3>" + share + "</div>",
@@ -226,7 +230,7 @@
       b.watchlist.forEach(function (w, i) {
         var n = i + 1, wid = "watch-" + n, u = truthy(w.url) && safeUrl(w.url);
         var link = u ? ' <a href="' + esc(w.url) + '" target="_blank" rel="noopener noreferrer">למקור</a>' : "";
-        var share = shareBtn("/" + date + "/#" + wid, "שווה מעקב · " + heDate(date, false), shortText(w.text), wid + "-t");
+        var share = shareBtn(shareHref(date, wid), "שווה מעקב · " + heDate(date, false), shortText(w.text), wid + "-t");
         out.push('<li id="' + wid + '"><span id="' + wid + '-t">' + esc(w.text) + "</span>" + link + " " + share + "</li>");
       });
       out.push("</ul></section>");
@@ -411,7 +415,7 @@
     var head = '<header class="brief-head"><p class="kicker">אזור ניהול · רפליקה</p><h1>אזור ניהול · מאגר המקורות</h1><p class="stats">עודכן לאחרונה: ' +
       (isDate(reg.updated) ? heDate(reg.updated) : esc(reg.updated)) + " · גרסה " + esc(reg.version) + ' · <a class="dl" href="sources.json" download="cto-review-sources.json">הורדת JSON</a> · ' +
       (latestDate ? '<a class="dl" href="export.json" download="cto-review-export-' + latestDate + '.json" title="כל הסקירות, מילון המושגים ומאגר המקורות בקובץ אחד, לטעינה באתר הרפליקה">ייצוא מלא (JSON)</a> · ' : "") +
-      '<a class="dl" href="#log">יומן שינויים</a> · <a class="dl" href="import/index.html">טעינת עדכון</a></p></header>';
+      '<a class="dl" href="#log">יומן שינויים</a></p></header>';
     return head + summary + filters + items + '<p class="empty hidden" id="empty">לא נמצאו מקורות שמתאימים לסינון.</p><div id="log"></div>' + log;
   }
 
@@ -482,7 +486,7 @@
     var main = $("#main");
     if (i < 0) {
       main.innerHTML = '<header class="brief-head"><h1>הסקירה לא נמצאה</h1><p class="kicker">אין באתר הזה סקירה לתאריך ' + (isDate(date) ? heDate(date) : esc(date)) +
-        '. אפשר לטעון אותה בעמוד <a href="' + REL + 'admin/import/index.html">טעינת עדכון</a>, או לחזור ל<a href="' + REL + 'archive/index.html">ארכיון</a>.</p></header>';
+        '. אפשר לחזור ל<a href="' + REL + 'archive/index.html">ארכיון</a>.</p></header>';
       document.title = "הסקירה לא נמצאה | " + L.site; return;
     }
     var b = list[i];
